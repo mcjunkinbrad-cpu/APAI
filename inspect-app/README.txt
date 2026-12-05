@@ -1,18 +1,14 @@
-APAI Inspect v18 - Field Intelligence
+InspectAI v18.5
 
-Client files are in inspect-app/. Upload those files to the GitHub inspect-app folder.
-Backend files are package.json, server.mjs, and render.yaml. Deploy them to a Node.js host with OPENAI_API_KEY set securely.
+Cumulative build based on v18.4.
 
-v18 adds working local Watson commands even when the remote service is unavailable:
-- inspection quality review
-- project summary
-- app navigation
-- report preview
-- add common areas with inspector confirmation
-- completion-rule explanations
-- finding/photo queue counts
-
-Remote intelligence adds deeper Q&A, photo analysis, structured field suggestions, product help, and future estimating connectors. All destructive or report-finalizing actions remain inspector-controlled.
-
-
-v18.4 adds consistent Back navigation to Projects, Inspect, Settings, and modal/action screens while preserving v18.3 office-job deletion/archive behavior.
+Included:
+- Back navigation retained on secondary InspectAI screens
+- Office Jobs navigation retained
+- Delete control on every Office-Prepared Inspection card
+- Deleted Office Jobs archive with Restore
+- Deleted office-job IDs remain blocked from future refresh/sync
+- Duplicate office jobs are consolidated by office job ID
+- Existing Start Inspection/Open behavior retained
+- Updated v18.5 service-worker cache
+- Existing Watson/AI module and supplied InspectAI icons retained
