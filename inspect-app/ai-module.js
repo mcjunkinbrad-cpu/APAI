@@ -76,6 +76,7 @@
   }
 
   async function healthCheck({silent=false} = {}) {
+      if (localStorage.getItem('apai_watson_remote_enabled') === '0') { state.connected=false; setStatus('Local mode ready', 'offline'); refreshLauncher(); return false; }
     if (state.connecting) return state.connected;
     state.connecting = true;
     setStatus('Connecting…', 'connecting');

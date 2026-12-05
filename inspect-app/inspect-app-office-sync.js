@@ -6,7 +6,16 @@
   const SUPABASE_KEY = 'sb_publishable_bhmmYzNxdhEXk8AbFmIwsQ_H5Y_hQoF';
 
   const esc2 = s => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot',"'":'&#39;'}[m]));
-  const local = () => JSON.parse(localStorage.getItem(HANDOFF_KEY) || '[]');
+  const local = () => {
+    try {
+      const value = JSON.parse(localStorage.getItem(HANDOFF_KEY) || '[]');
+      if (Array.isArray(value)) return value;
+      console.warn('APAI Office Sync: local handoff data is not a list; ignoring it.');
+    } catch (err) {
+      console.warn('APAI Office Sync: local handoff data could not be read; continuing with cloud jobs.', err);
+    }
+    return [];
+  };
 
   function tokenFromStoredSession(value) {
     if (!value) return '';
@@ -80,11 +89,12 @@
       bedrooms: p.bedrooms || x.bedrooms,
       bathrooms: p.bathrooms || x.bathrooms,
       stories: p.stories || x.stories,
-      sqft: p.sqft || x.sqft,
-      yearBuilt: p.yearBuilt || x.yearBuilt,
+      sqft: p.sqft || p.square_footage || x.sqft || x.square_footage,
+      yearBuilt: p.yearBuilt || p.year_built || x.yearBuilt || x.year_built,
       occupancy: p.occupancy || x.occupancy,
       utilities: p.utilities || x.utilities,
       agent: p.agent || x.agent,
+        builder: p.builder || p.builder_name || x.builder || x.builder_name,
       status: x.status || 'Ready for Inspection'
     };
   }
@@ -118,7 +128,7 @@
       bedrooms: Number(h.bedrooms) || 0,
       bathrooms: Number(h.bathrooms) || 0,
       sqft: h.sqft || '', yearBuilt: h.yearBuilt || '',
-      occupancy: h.occupancy || '', utilities: h.utilities || '', agent: h.agent || '',
+      occupancy: h.occupancy || '', utilities: h.utilities || '', agent: h.agent || '', builder: h.builder || '',
       projectNotes: h.notes || '', customerConcerns: h.customerConcerns || '',
       source: 'Back Office',
       expected: {garage:false,attic:false,crawlspace:false,basement:false}

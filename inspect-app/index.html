@@ -817,4 +817,38 @@ nav.bottom .nav.on{color:#56c4ff!important;background:#102c43!important;box-shad
   requestAnimationFrame(()=>{cleanStrayText();placePrimaryNav();});
   window.addEventListener('pageshow',()=>{cleanStrayText();placePrimaryNav();});
 })();
-</script><script src="inspect-app-office-sync.js"></script>
+</script>
+<style id="inspectai-v182-upgrades">
+.inspectionTimer{display:flex;align-items:center;gap:7px;border-radius:999px;padding:7px 10px;font-size:12px;font-weight:900;background:#153047;color:#9fddff;border:1px solid #49c4ff55;white-space:nowrap}.inspectionTimer.running{background:#173624;color:#7cf2c2;border-color:#35d48d66}.inspectionTimer button{border:0;background:transparent;color:inherit;font-weight:900;padding:0;cursor:pointer}.jobContextGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}.jobContextBox{border:1px solid #31465a;border-radius:13px;padding:9px;background:#0b1521}.jobContextBox b{display:block;color:#68cfff;font-size:11px;text-transform:uppercase;letter-spacing:.05em;margin-bottom:3px}.appBackBtn{min-height:40px!important;padding:7px 10px!important}.watsonModeRow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}.watsonModeRow label{display:flex;gap:7px;align-items:center;font-weight:800}.builderBadge{display:inline-block;padding:4px 8px;border-radius:999px;background:#192a3d;color:#bde5ff;border:1px solid #35516c;font-size:12px;font-weight:800}@media(max-width:650px){.jobContextGrid{grid-template-columns:1fr}.inspectionTimer{order:6}.top{gap:7px}}
+</style>
+<script id="inspectai-v182-upgrades">
+(function(){
+  document.title='InspectAI v18.2'; const title=document.querySelector('.top b'); if(title)title.textContent='InspectAI v18.2';
+  function currentJob(){try{return typeof cur==='function'?cur():null}catch(e){return null}}
+  function ensureJobFields(j){if(!j)return;j.builder??='';j.timer??={elapsedMs:0,runningSince:null};}
+  (db.jobs||[]).forEach(ensureJobFields);
+  const baseCreate=createInspection; createInspection=function(){baseCreate();const j=currentJob();ensureJobFields(j);save();};
+  const baseEditProject=editProject; editProject=function(){baseEditProject();setTimeout(()=>{const notes=document.getElementById('epnotes')?.closest('.field');if(!notes||document.getElementById('epbuilder'))return;const box=document.createElement('div');box.className='field';box.innerHTML='<label>Builder / community</label><input id="epbuilder" value="'+esc(currentJob()?.builder||'')+'" placeholder="Builder name or community" spellcheck="true">';notes.parentElement.insertBefore(box,notes);},0)};
+  const baseSaveProjectEdit=saveProjectEdit; saveProjectEdit=function(){const builder=document.getElementById('epbuilder')?.value||'';baseSaveProjectEdit();const j=currentJob();if(j){j.builder=builder;save();}};
+  function elapsed(j){ensureJobFields(j);return j.timer.elapsedMs+(j.timer.runningSince?Date.now()-j.timer.runningSince:0)}
+  function fmt(ms){const total=Math.floor(ms/1000),h=Math.floor(total/3600),m=Math.floor((total%3600)/60),s=total%60;return [h,m,s].map((v,i)=>i?String(v).padStart(2,'0'):String(v)).join(':')}
+  window.toggleInspectionTimer=function(){const j=currentJob();if(!j)return alert('Open an inspection first.');ensureJobFields(j);if(j.timer.runningSince){j.timer.elapsedMs+=Date.now()-j.timer.runningSince;j.timer.runningSince=null}else j.timer.runningSince=Date.now();save();refreshTimer();};
+  function refreshTimer(){const j=currentJob(),el=document.getElementById('inspectionTimer');if(!el){return}if(!j){el.hidden=true;return}ensureJobFields(j);el.hidden=false;el.classList.toggle('running',!!j.timer.runningSince);el.querySelector('[data-time]').textContent=fmt(elapsed(j));el.querySelector('button').textContent=j.timer.runningSince?'Pause':'Start';}
+  function installTimer(){const top=document.querySelector('.top');if(top&&!document.getElementById('inspectionTimer')){const el=document.createElement('span');el.id='inspectionTimer';el.className='inspectionTimer';el.innerHTML='⏱ <span data-time>0:00:00</span> <button type="button" onclick="toggleInspectionTimer()">Start</button>';top.insertBefore(el,top.querySelector('.backOfficeLink'));}refreshTimer();}
+  setInterval(refreshTimer,1000);installTimer();
+  const baseOpenJob=openJob; openJob=function(id){baseOpenJob(id);installTimer();};
+  const baseRenderWorkspace=renderWorkspace; renderWorkspace=function(){baseRenderWorkspace();const j=currentJob();installTimer();if(!j)return;ensureJobFields(j);const card=document.querySelector('#workspace > .card');if(card&&!card.querySelector('.jobContextGrid')){const grid=document.createElement('div');grid.className='jobContextGrid';grid.innerHTML='<div class="jobContextBox"><b>Builder / Community</b><span>'+(esc(j.builder||'Not entered'))+'</span></div><div class="jobContextBox"><b>Customer Concerns</b><span>'+(esc(j.customerConcerns||'None entered'))+'</span></div><div class="jobContextBox"><b>Office Notes</b><span>'+(esc(j.projectNotes||'None entered'))+'</span></div><div class="jobContextBox"><b>Inspection Time</b><span>'+fmt(elapsed(j))+'</span></div>';card.appendChild(grid);}};
+  const baseReport=reportDataHTML; reportDataHTML=function(j,o={}){ensureJobFields(j);let html=baseReport(j,o);const extra='<p><b>Builder / Community:</b> '+esc(j.builder||'Not entered')+'<br><b>Inspection duration:</b> '+esc(fmt(elapsed(j)))+'</p>'+(j.customerConcerns?'<section><h3>Customer Concerns</h3><p>'+esc(j.customerConcerns)+'</p></section>':'')+(j.projectNotes?'<section><h3>Office Notes</h3><p>'+esc(j.projectNotes)+'</p></section>':'');return html.replace('<h2>Area Completion</h2>',extra+'<h2>Area Completion</h2>')};
+  const history=[]; const oldGo=go; go=function(id){const on=document.querySelector('.panel.on')?.id;if(on&&on!==id)history.push(on);oldGo(id);};
+  window.inspectBack=function(){const prev=history.pop();if(prev)oldGo(prev);else oldGo('home')};
+  function installBack(){const top=document.querySelector('.top');if(top&&!document.getElementById('appBackBtn')){const b=document.createElement('button');b.id='appBackBtn';b.className='pill appBackBtn';b.textContent='← Back';b.onclick=inspectBack;top.insertBefore(b,top.querySelector('.grow'));}}
+  installBack();
+  const oldSaveSettings=saveSettings; saveSettings=function(){oldSaveSettings();db.settings.watsonRemoteEnabled=document.getElementById('watsonRemoteEnabled')?.checked!==false;save();};
+  function installWatsonToggle(){const settings=document.getElementById('settings');if(!settings||document.getElementById('watsonRemoteEnabled'))return;const vision=document.getElementById('aiConnectionStatus')?.closest('.card');if(!vision)return;const row=document.createElement('div');row.className='watsonModeRow';row.innerHTML='<label><input id="watsonRemoteEnabled" type="checkbox" '+(db.settings?.watsonRemoteEnabled===false?'':'checked')+'> Full Intelligence / OpenAI enabled</label><span class="small muted">Off keeps Watson in local inspection mode.</span>';vision.appendChild(row);document.getElementById('watsonRemoteEnabled').onchange=function(){db.settings??={};db.settings.watsonRemoteEnabled=this.checked;localStorage.setItem('apai_watson_remote_enabled',this.checked?'1':'0');save();};localStorage.setItem('apai_watson_remote_enabled',db.settings?.watsonRemoteEnabled===false?'0':'1');}
+  installWatsonToggle();
+  const observer=new MutationObserver(()=>{installTimer();installBack();installWatsonToggle()});observer.observe(document.body,{subtree:true,childList:true});
+  render();
+})();
+</script>
+
+<script src="inspect-app-office-sync.js"></script>

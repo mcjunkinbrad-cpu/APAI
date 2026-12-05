@@ -1,25 +1,20 @@
 {
-  "name": "APAI Inspect",
-  "short_name": "APAI Inspect",
-  "description": "Offline-first property inspection and visual intelligence platform for APAI field inspectors.",
+  "name": "InspectAI - American Property Adjusting & Inspection",
+  "short_name": "InspectAI",
   "start_url": "./",
-  "scope": "./",
   "display": "standalone",
-  "background_color": "#050a12",
+  "background_color": "#080d16",
   "theme_color": "#071b2f",
-  "orientation": "any",
   "icons": [
     {
       "src": "icon-192.png",
       "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "any maskable"
+      "type": "image/png"
     },
     {
       "src": "icon-512.png",
       "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any maskable"
+      "type": "image/png"
     }
   ]
 }
