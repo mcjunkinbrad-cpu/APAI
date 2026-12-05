@@ -2,11 +2,18 @@
   'use strict';
 
   const HANDOFF_KEY = 'apai_field_handoffs_v1';
+  const DELETED_KEY = 'apai_deleted_office_jobs_v1';
   const SUPABASE_URL = 'https://vldwvrwyhltfawmmzgfx.supabase.co';
   const SUPABASE_KEY = 'sb_publishable_bhmmYzNxdhEXk8AbFmIwsQ_H5Y_hQoF';
 
   const esc2 = s => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot',"'":'&#39;'}[m]));
-  const local = () => JSON.parse(localStorage.getItem(HANDOFF_KEY) || '[]');
+  const readJSON = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key) || '') ?? fallback; } catch { return fallback; } };
+  const local = () => { const rows=readJSON(HANDOFF_KEY, []); return Array.isArray(rows)?rows:[]; };
+  const deleted = () => { const value=readJSON(DELETED_KEY, {}); return value&&typeof value==='object'&&!Array.isArray(value)?value:{}; };
+  const cleanId = value => String(value ?? '').trim();
+  function archiveOfficeJob(id, snapshot=null){const key=cleanId(id);if(!key)return false;const map=deleted();map[key]={officeJobId:key,deletedAt:new Date().toISOString(),snapshot:snapshot?normalize(snapshot):(map[key]?.snapshot||null)};localStorage.setItem(DELETED_KEY,JSON.stringify(map));localStorage.setItem(HANDOFF_KEY,JSON.stringify(local().filter(x=>cleanId(x.office_job_id||x.officeJobId||x.id)!==key)));return true;}
+  function restoreOfficeJob(id){const key=cleanId(id),map=deleted();if(!map[key])return false;delete map[key];localStorage.setItem(DELETED_KEY,JSON.stringify(map));return true;}
+  function isDeleted(id){return !!deleted()[cleanId(id)];}
 
   function tokenFromStoredSession(value) {
     if (!value) return '';
@@ -156,25 +163,19 @@
 
   async function openOfficeJobs() {
     const cloudRows = (await cloud()).map(normalize);
-    const merged = [...local(), ...cloudRows];
-    const uniq = [...new Map(merged.map(x => [x.officeJobId, x])).values()].filter(x => x.officeJobId);
-
-    if (!uniq.length) {
-      const token = getAuthToken();
-      alert(token
-        ? 'No office-prepared inspections are waiting.'
-        : 'No shared Back Office staff session was found. Sign in to Back Office first, then reopen APAI Inspect.');
-      return;
-    }
-
-    const html = `<h2>Office-Prepared Inspections</h2><p class="muted">Customer and property information is already filled in. Select a job to begin.</p>${uniq.map(h => `<div class="card project"><div class="row"><div class="grow"><h3>${esc2(h.address || 'Address not entered')}</h3><div class="muted">${esc2(h.customer || 'No customer')} · ${esc2(h.service || 'Inspection')} · ${esc2(h.date || 'Date pending')}</div>${h.customerConcerns ? `<div class="notice"><b>Customer concerns:</b> ${esc2(h.customerConcerns)}</div>` : ''}</div><button class="btn gold" data-office-job="${esc2(h.officeJobId)}">${exists(h.officeJobId) ? 'Open' : 'Start Inspection'}</button></div></div>`).join('')}`;
-
+    const merged = [...local().map(normalize), ...cloudRows];
+    const uniq = [...new Map(merged.filter(x=>x.officeJobId).map(x => [cleanId(x.officeJobId), x])).values()];
+    const visible = uniq.filter(x=>!isDeleted(x.officeJobId));
+    const archived = Object.values(deleted()).sort((a,b)=>String(b.deletedAt||'').localeCompare(String(a.deletedAt||'')));
+    const cards = visible.map(h => `<div class="card project"><div class="row"><div class="grow"><h3>${esc2(h.address || 'Address not entered')}</h3><div class="muted">${esc2(h.customer || 'No customer')} · ${esc2(h.service || 'Inspection')} · ${esc2(h.date || 'Date pending')}</div>${h.customerConcerns ? `<div class="notice"><b>Customer concerns:</b> ${esc2(h.customerConcerns)}</div>` : ''}</div><div class="projectCardActions"><button class="btn gold" data-office-job="${esc2(h.officeJobId)}">${exists(h.officeJobId) ? 'Open' : 'Start Inspection'}</button><button class="btn danger" data-office-delete="${esc2(h.officeJobId)}">Delete</button></div></div></div>`).join('');
+    const archiveCards = archived.map(a=>{const h=a.snapshot||{};return `<div class="card project"><div class="row"><div class="grow"><h3>${esc2(h.address||'Deleted office job')}</h3><div class="muted">${esc2(h.customer||'No customer')} · Deleted ${esc2(String(a.deletedAt||'').slice(0,10))}</div></div><button class="btn soft" data-office-restore="${esc2(a.officeJobId)}">Restore</button></div></div>`}).join('');
+    const html = `<h2>Office-Prepared Inspections</h2><p class="muted">Deleted jobs stay hidden after refresh and future syncs.</p>${cards||'<div class="card muted">No office-prepared inspections are waiting.</div>'}${archived.length?`<details class="component" style="margin-top:14px"><summary><span class="grow">Deleted Office Jobs</span><span class="badge">${archived.length}</span></summary><div class="body">${archiveCards}</div></details>`:''}`;
     if (typeof show === 'function') show(html);
-    setTimeout(() => document.querySelectorAll('[data-office-job]').forEach(b => b.onclick = () => {
-      const h = uniq.find(x => x.officeJobId === b.dataset.officeJob);
-      if (typeof closeModal === 'function') closeModal();
-      importJob(h);
-    }), 0);
+    setTimeout(() => {
+      document.querySelectorAll('[data-office-job]').forEach(b => b.onclick = () => {const h=visible.find(x=>cleanId(x.officeJobId)===cleanId(b.dataset.officeJob));if(typeof closeModal==='function')closeModal();importJob(h);});
+      document.querySelectorAll('[data-office-delete]').forEach(b => b.onclick = () => {const h=visible.find(x=>cleanId(x.officeJobId)===cleanId(b.dataset.officeDelete));if(!h||!confirm(`Remove ${h.address||'this office job'} from InspectAI? It will stay hidden after refresh and future syncs.`))return;archiveOfficeJob(h.officeJobId,h);openOfficeJobs();});
+      document.querySelectorAll('[data-office-restore]').forEach(b => b.onclick = () => {restoreOfficeJob(b.dataset.officeRestore);openOfficeJobs();});
+    }, 0);
   }
 
   function addUI() {
@@ -205,5 +206,5 @@
   new MutationObserver(install).observe(document.documentElement, {subtree:true, childList:true});
   try { new BroadcastChannel('apai-data-pipeline').onmessage = e => { if (e.data?.type === 'inspection-handoff') addUI(); }; } catch {}
 
-  window.APAIOfficeSync = {openOfficeJobs, importJob, updateCloudStatus, getAuthToken};
+  window.APAIOfficeSync = {openOfficeJobs, importJob, updateCloudStatus, getAuthToken, archiveOfficeJob, restoreOfficeJob, isDeleted};
 })();

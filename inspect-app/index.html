@@ -827,4 +827,49 @@ nav.bottom .nav.on{color:#56c4ff!important;background:#102c43!important;box-shad
   window.addEventListener('error',function(e){if(String(e.message||'').includes("reading 'forEach'"))console.error('InspectAI v18.2 data guard caught an invalid collection. Export a backup if the issue repeats.');});
 })();
 </script>
+<style id="inspectai-v184-back-buttons">
+.pageBackBar{display:flex;align-items:center;gap:8px;margin:0 0 12px}.pageBackBtn{min-height:42px;padding:8px 13px}.sheetBackBtn{margin:0 0 12px}
+</style>
+<script id="inspectai-v184-back-buttons-runtime">
+(function(){
+  document.title='InspectAI v18.4';
+  const title=document.querySelector('.top b');if(title)title.textContent='InspectAI v18.4';
+  let priorPanel='home';
+  const baseGo=go;
+  go=function(id){
+    const current=document.querySelector('.panel.on')?.id||'home';
+    if(current!==id)priorPanel=current;
+    baseGo(id);
+    ensurePageBackButtons();
+  };
+  function backFromPanel(id){
+    if(id==='home')return;
+    const target=(priorPanel&&priorPanel!==id)?priorPanel:'home';
+    baseGo(target);
+    ensurePageBackButtons();
+  }
+  window.inspectAIBack=backFromPanel;
+  function ensurePageBackButtons(){
+    ['projects','inspect','settings'].forEach(id=>{
+      const panel=document.getElementById(id);if(!panel)return;
+      let bar=panel.querySelector(':scope > .pageBackBar');
+      if(!bar){
+        bar=document.createElement('div');bar.className='pageBackBar';
+        const b=document.createElement('button');b.type='button';b.className='btn soft pageBackBtn';b.textContent='← Back';b.onclick=()=>backFromPanel(id);
+        bar.appendChild(b);panel.insertBefore(bar,panel.firstChild);
+      }
+    });
+  }
+  const baseShow=show;
+  show=function(h){
+    baseShow(h);
+    const sheet=document.getElementById('sheet');
+    if(sheet&&!sheet.querySelector(':scope > .sheetBackBtn')){
+      const b=document.createElement('button');b.type='button';b.className='btn soft sheetBackBtn';b.textContent='← Back';b.onclick=closeModal;sheet.insertBefore(b,sheet.firstChild);
+    }
+  };
+  ensurePageBackButtons();
+  new MutationObserver(ensurePageBackButtons).observe(document.querySelector('main.wrap')||document.body,{childList:true,subtree:true});
+})();
+</script>
 <script src="inspect-app-office-sync.js"></script>

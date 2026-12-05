@@ -13,3 +13,6 @@ v18 adds working local Watson commands even when the remote service is unavailab
 - finding/photo queue counts
 
 Remote intelligence adds deeper Q&A, photo analysis, structured field suggestions, product help, and future estimating connectors. All destructive or report-finalizing actions remain inspector-controlled.
+
+
+v18.4 adds consistent Back navigation to Projects, Inspect, Settings, and modal/action screens while preserving v18.3 office-job deletion/archive behavior.
