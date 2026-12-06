@@ -152,18 +152,18 @@ function exportData(){let a=document.createElement('a');a.href=URL.createObjectU
     document.getElementById('jobDetailHandoff').onclick=()=>sendToInspectAIV4(j.id); openModal('jobDetailModal');
   }
 
-  function setStatusV4(id,status){ const j=jobByIdV4(id); if(!j)return; j.status=status; j.updated=new Date().toISOString(); save(); }
+  function saveStatusV4(id,status){ const j=jobByIdV4(id); if(!j)return; j.status=status; j.updated=new Date().toISOString(); save(); }
 
   function enhanceTablesV4(){
     document.querySelectorAll('.card > table').forEach(t=>{if(!t.parentElement.classList.contains('table-wrap')){const w=document.createElement('div');w.className='table-wrap';t.parentNode.insertBefore(w,t);w.appendChild(t)}});
-    const rows=document.querySelectorAll('#scheduleRows tr'); rows.forEach((tr,i)=>{const j=[...window.data.jobs].sort((a,b)=>(a.date||'9999').localeCompare(b.date||'9999'))[i]; if(!j||tr.dataset.v4)return; tr.dataset.v4='1'; const statusCell=tr.children[4]; const actionCell=tr.children[5]; if(statusCell) statusCell.innerHTML=`<select class="status-select" onchange="BackOfficeV4.setStatus('${escV4(j.id)}',this.value)">${STATUS_FLOW_V4.map(s=>`<option ${s===j.status?'selected':''}>${s}</option>`).join('')}</select>`; if(actionCell) actionCell.innerHTML=`<div class="job-tools"><button class="btn small" onclick="BackOfficeV4.showJob('${escV4(j.id)}')">Open</button><button class="btn small" onclick="BackOfficeV4.editJob('${escV4(j.id)}')">Edit</button><button class="btn small primary" onclick="BackOfficeV4.handoff('${escV4(j.id)}')">InspectAI</button></div>`; });
+    const rows=document.querySelectorAll('#scheduleRows tr'); rows.forEach((tr,i)=>{const j=[...window.data.jobs].sort((a,b)=>(a.date||'9999').localeCompare(b.date||'9999'))[i]; if(!j||tr.dataset.v4)return; if(j.status==='Archived'){tr.remove();return;} tr.dataset.v4='1'; const statusCell=tr.children[4]; const actionCell=tr.children[5]; if(statusCell) statusCell.innerHTML=`<select class="status-select" id="schedule-status-${escV4(j.id)}">${STATUS_FLOW_V4.map(s=>`<option ${s===j.status?'selected':''}>${s}</option>`).join('')}</select>`; if(actionCell) actionCell.innerHTML=`<div class="job-tools"><button class="btn small success" onclick="BackOfficeV4.saveStatus('${escV4(j.id)}',document.getElementById('schedule-status-${escV4(j.id)}').value)">Save</button><button class="btn small" onclick="BackOfficeV4.showJob('${escV4(j.id)}')">Open</button><button class="btn small" onclick="BackOfficeV4.editJob('${escV4(j.id)}')">Edit</button><button class="btn small primary" onclick="BackOfficeV4.handoff('${escV4(j.id)}')">InspectAI</button></div>`; });
   }
 
   const originalRenderV4=window.renderAll;
   if(typeof originalRenderV4==='function') window.renderAll=function(){originalRenderV4();enhanceTablesV4()};
   const originalShowPageV4=window.showPage;
   if(typeof originalShowPageV4==='function') window.showPage=function(id){const current=document.querySelector('.page.active')?.id;if(current&&current!==id){pageHistoryV4.push(id);if(pageHistoryV4.length>20)pageHistoryV4.shift()} originalShowPageV4(id);};
-  window.BackOfficeV4={showJob:showJobV4,editJob:editJobV4,handoff:sendToInspectAIV4,setStatus:setStatusV4};
+  window.BackOfficeV4={showJob:showJobV4,editJob:editJobV4,handoff:sendToInspectAIV4,saveStatus:saveStatusV4};
   addFieldsV4(); enhanceTablesV4();
 })();
 </script>
@@ -209,7 +209,7 @@ function exportData(){let a=document.createElement('a');a.href=URL.createObjectU
     const old=window.BackOfficeV4?.handoff;if(!old)return;window.BackOfficeV4.handoff=async function(id){const j=window.data?.jobs?.find(x=>String(x.id)===String(id));await old(id);setTimeout(()=>{if(j&&(j.handoffCreatedAt||j.status==='Inspection'))recordHistory(j,'Inspection handoff created')},50)};
   }
   function watchStatus(){
-    const old=window.BackOfficeV4?.setStatus;if(!old)return;window.BackOfficeV4.setStatus=function(id,status){old(id,status);const j=window.data?.jobs?.find(x=>String(x.id)===String(id));if(j&&['Complete','Archived'].includes(status))recordHistory(j,status)};
+    const old=window.BackOfficeV4?.saveStatus;if(!old)return;window.BackOfficeV4.saveStatus=function(id,status){old(id,status);const j=window.data?.jobs?.find(x=>String(x.id)===String(id));if(j&&['Complete','Archived'].includes(status))recordHistory(j,status)};
   }
   function setupWatson(){
     let settings={name:'Watson',openAI:false};try{settings={...settings,...JSON.parse(localStorage.getItem(SETTINGS_KEY)||'{}')}}catch{}
