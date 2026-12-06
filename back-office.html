@@ -70,7 +70,7 @@ input,select,textarea,button{max-width:100%}
 </head><body>
 <section id="login" class="login"><div class="login-card"><div class="brand"><img src="inspect-app/icon-192.png" alt="InspectAI"><div><strong>AMERICAN PROPERTY</strong><div class="muted">Adjusting & Inspection · Back Office</div></div></div><div class="redwhiteblue" style="margin:20px 0"></div><h1>Staff Back Office</h1><p class="muted">Secure operations and InspectAI field access.</p><form id="loginForm"><div class="field"><label>Email</label><input name="email" type="email" required></div><div class="field"><label>Password</label><input name="password" type="password" required></div><button class="btn primary wide">Secure Sign In</button></form><p id="loginMsg" class="muted"></p></div></section>
 <div id="app" class="app hidden"><header class="top"><div class="brand"><img src="inspect-app/icon-192.png" alt="InspectAI"><div class="brand-copy"><strong>APAI BACK OFFICE</strong><div class="muted">Powered by InspectAI</div></div></div><div class="top-actions"><button class="btn" onclick="showPage('today')">Today</button><button class="btn" onclick="logout()">Log out</button></div></header><div class="shell"><nav class="side" id="nav"></nav><main class="main">
-<section id="today" class="page active"><div class="head"><div><h1>Today</h1><div id="todayDate" class="muted"></div></div><div class="quick"><button class="btn primary" onclick="openInspectAI()">Launch InspectAI</button><button class="btn" onclick="openModal('jobModal')">+ New Job</button></div></div><section class="card command"><img src="inspect-app/icon-192.png" alt="InspectAI"><div><div class="label">Field Inspection System</div><h2>InspectAI</h2><p class="muted">Open projects, document areas and issues, capture photos, and build inspection reports.</p></div><button class="btn primary launch" onclick="openInspectAI()">Launch InspectAI →</button></section><div class="grid stats" id="stats"></div><div class="grid two" style="margin-top:16px"><div class="card"><h3>Today & Upcoming</h3><div id="upcoming"></div></div><div class="card"><h3>Needs Attention</h3><div id="attention"></div></div></div></section>
+<section id="today" class="page active"><div class="head"><div><h1>Today</h1><div id="todayDate" class="muted"></div></div><div class="quick"><button class="btn" onclick="openModal('jobModal')">+ New Job</button></div></div><div class="grid stats" id="stats"></div><div class="grid two" style="margin-top:16px"><div class="card"><h3>Today & Upcoming</h3><div id="upcoming"></div></div><div class="card"><h3>Needs Attention</h3><div id="attention"></div></div></div></section>
 <section id="leads" class="page"><div class="head"><div><h1>Lead Inbox</h1><div class="muted">Website requests and inquiries.</div></div><button class="btn" onclick="loadLeads()">Refresh</button></div><div class="card"><div id="leadList"></div></div></section>
 <section id="archive" class="page"><div class="head"><div><h1>Archive</h1><div class="muted">Older website leads retained for reference and kept out of the active Lead Inbox.</div></div><div class="archive-actions"><input id="archiveSearch" aria-label="Search archive" placeholder="Search archive" style="min-width:220px" oninput="renderLeadArchive()"><button class="btn" onclick="exportLeadArchive()">Export Archive</button></div></div><div class="card"><div id="leadArchiveList" class="history-list"></div></div></section>
 <section id="schedule" class="page"><div class="head"><div><h1>Schedule</h1><div class="muted">Appointments and field assignments.</div></div><button class="btn primary" onclick="openModal('jobModal')">+ Schedule</button></div><div class="card"><table><thead><tr><th>Date</th><th>Customer</th><th>Property</th><th>Service</th><th>Status</th><th></th></tr></thead><tbody id="scheduleRows"></tbody></table></div></section>
@@ -98,7 +98,7 @@ function getLeadArchive(){try{return JSON.parse(localStorage.getItem(LEAD_ARCHIV
 function setLeadArchive(list){localStorage.setItem(LEAD_ARCHIVE_KEY,JSON.stringify(list));renderLeadArchive()}
 function archiveLeadByKey(key){const lead=liveLeads.find(l=>leadKey(l)===String(key));if(!lead)return;const list=getLeadArchive().filter(x=>leadKey(x)!==String(key));list.unshift({...lead,archived_at:new Date().toISOString()});setLeadArchive(list);liveLeads=liveLeads.filter(l=>leadKey(l)!==String(key));renderAll()}
 function restoreLeadByKey(key){const list=getLeadArchive(),lead=list.find(l=>leadKey(l)===String(key));if(!lead)return;const restored={...lead};delete restored.archived_at;liveLeads.unshift(restored);setLeadArchive(list.filter(l=>leadKey(l)!==String(key)));renderAll()}
-function migrateExistingLeadsToArchive(rows){if(localStorage.getItem(LEAD_ARCHIVE_MIGRATION))return rows;const list=getLeadArchive(),known=new Set(list.map(leadKey));rows.forEach(l=>{if(!known.has(leadKey(l)))list.push({...l,archived_at:new Date().toISOString(),archive_reason:'Existing Lead Inbox cleanup'})});localStorage.setItem(LEAD_ARCHIVE_KEY,JSON.stringify(list));localStorage.setItem(LEAD_ARCHIVE_MIGRATION,new Date().toISOString());return[]}
+function migrateExistingLeadsToArchive(rows){localStorage.setItem(LEAD_ARCHIVE_MIGRATION,'disabled-v196');return Array.isArray(rows)?rows:[]}
 function renderLeadArchive(){const host=document.getElementById('leadArchiveList');if(!host)return;const q=(document.getElementById('archiveSearch')?.value||'').trim().toLowerCase();const rows=getLeadArchive().filter(l=>!q||JSON.stringify(l).toLowerCase().includes(q));host.innerHTML=rows.length?rows.map(l=>`<div class="history-item"><b>${esc(l.full_name||l.referral_name||l.customer_name||'Lead')}</b><div class="muted">${esc(l.phone||'')} · ${esc(l.email||'')} · ${esc(l.property_address||'')}</div><div>${esc(l.inspection_type||l.lead_type||l.service||'Request')}</div><div class="muted">Archived ${l.archived_at?new Date(l.archived_at).toLocaleString():''}</div><div class="archive-actions"><button class="btn" onclick="restoreLeadByKey('${esc(leadKey(l))}')">Restore to Lead Inbox</button></div></div>`).join(''):'<div class="muted">No archived leads.</div>'}
 function exportLeadArchive(){const blob=new Blob([JSON.stringify(getLeadArchive(),null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='APAI-lead-archive-'+new Date().toISOString().slice(0,10)+'.json';a.click();URL.revokeObjectURL(a.href)}
 function save(){localStorage.setItem(KEY,JSON.stringify(data));renderAll()}function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}function openInspectAI(){location.href='inspect-app/'}
@@ -285,6 +285,23 @@ function exportData(){let a=document.createElement('a');a.href=URL.createObjectU
   document.addEventListener('DOMContentLoaded',labelTables);
   window.addEventListener('resize',labelTables);
   labelTables();
+})();
+</script>
+
+<script id="apai-clean-slate-v196">
+(function(){
+  const RESET_KEY='apai_clean_slate_v196_archive_done';
+  if(localStorage.getItem(RESET_KEY)) return;
+  const clearKeys=[
+    'apai_backoffice_v3','apai_lead_archive_v1',
+    'apai_backoffice_history_v1','apai_field_handoffs_v1','apai_deleted_office_jobs_v1',
+    'apaInspectV6','apaActiveV6'
+  ];
+  clearKeys.forEach(k=>localStorage.removeItem(k));
+  localStorage.setItem('apai_backoffice_v3',JSON.stringify({jobs:[],invoices:[],expenses:[],narratives:[]}));
+  localStorage.setItem('apai_lead_archive_v1','[]');
+  localStorage.setItem('apai_lead_archive_existing_v1','disabled-v196');
+  localStorage.setItem(RESET_KEY,new Date().toISOString());
 })();
 </script>
 </body></html>
