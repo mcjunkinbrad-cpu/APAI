@@ -1,4 +1,4 @@
-/* APAI Inspect v18.1 - APAI Intelligence live-backend bridge */
+/* InspectAI v19.1 - Watson local-first offline knowledge + optional live intelligence */
 (() => {
   'use strict';
 
@@ -119,11 +119,34 @@
     return 'I am in Local Mode. I can review completion/readiness, summarize the current inspection, and help with basic app navigation. Reconnect Full Intelligence for deeper questions, photo analysis, and assisted field actions.';
   }
 
+  function offlineKnowledgeAnswer(message) {
+    try {
+      if (typeof window.askWatsonOffline !== 'function') return null;
+      const ctx = currentContext();
+      const result = window.askWatsonOffline(message, {
+        area: ctx.currentArea?.name || '',
+        areaType: ctx.currentArea?.type || '',
+        component: ctx.currentArea?.items ? Object.keys(ctx.currentArea.items)[0]?.split('|')[0] || '' : ''
+      });
+      if (!result?.found) return null;
+      const reference = result.reference ? ` Reference: ${result.reference}.` : '';
+      const jurisdiction = result.jurisdiction ? ` Jurisdiction profile: ${result.jurisdiction}.` : '';
+      const disclaimer = result.disclaimer ? ` ${result.disclaimer}` : '';
+      return {text:`${result.text}${reference}${jurisdiction}${disclaimer}`,title:result.title||result.results?.[0]?.title||'Inspection observation',description:result.issueDescription||result.results?.[0]?.issueDescription||result.results?.[0]?.guidance||result.text,recommendation:result.recommendation||result.results?.[0]?.recommendation||'Recommend evaluation and correction by a qualified professional as appropriate.',reference:result.reference||'',record:result.results?.[0]||null};
+    } catch (err) {
+      console.warn('Watson offline knowledge lookup failed:', err);
+      return null;
+    }
+  }
+
   async function askAgent(text) {
     const message = String(text || '').trim();
     if (!message) return;
     addMessage(message, 'user');
     const input = document.getElementById('apai-agent-input'); if (input) input.value = '';
+    // Installed knowledge answers immediately without waiting for the internet.
+    const offlineKnowledge = offlineKnowledgeAnswer(message);
+    if (offlineKnowledge) { addActionableMessage(offlineKnowledge); setStatus('Offline knowledge ready', 'offline'); return; }
     if (!state.connected) await healthCheck({silent:true});
     if (!state.connected) { addMessage(localAnswer(message), 'agent'); return; }
     setStatus(`${getCallSign()} is thinking…`, 'connecting');
@@ -145,6 +168,12 @@
     }
   }
 
+  function activeIssueField(id){return document.getElementById(id)}
+  function writeIssueField(id,text,mode='replace'){const field=activeIssueField(id);if(!field)return false;const value=String(text||'').trim();field.value=mode==='append'&&field.value.trim()?`${field.value.trim()} ${value}`:value;field.dispatchEvent(new Event('input',{bubbles:true}));field.focus();return true}
+  function openIssueDraft(data,target='description'){const ctx=currentContext(),room=ctx.currentArea;if(!room||typeof window.showFindingFormV10!=='function')return false;const component=data.record?.component||room.type||'General';window.showFindingFormV10({roomId:room.id,component,baseComponent:component,item:'',title:data.description||data.title||'Inspection observation',narrative:'',level:'Repair',custom:false,itemKey:''});setTimeout(()=>{writeIssueField('ftitle',data.description||data.title);writeIssueField('frecommend',data.recommendation);(target==='recommendation'?activeIssueField('frecommend'):activeIssueField('ftitle'))?.focus()},30);return true}
+  function insertWatsonText(data,target,mode='replace'){const id=target==='recommendation'?'frecommend':'ftitle',text=target==='recommendation'?data.recommendation:data.description;if(!writeIssueField(id,text,mode)&&!openIssueDraft(data,target))addMessage('Open an inspection area and create or edit an issue, then try Insert again.','agent')}
+  async function copyWatsonText(text){try{await navigator.clipboard.writeText(String(text||''));addMessage('Copied to the clipboard.','agent')}catch(_){const ta=document.createElement('textarea');ta.value=String(text||'');document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();addMessage('Copied to the clipboard.','agent')}}
+  function addActionableMessage(data){const log=document.getElementById('apai-agent-log');if(!log)return;const row=document.createElement('div');row.className='apai-agent-msg agent apai-agent-actionable';const name=document.createElement('b');name.textContent=getCallSign();const answer=document.createElement('div');answer.textContent=data.text;const draft=document.createElement('div');draft.className='apai-agent-draft';draft.innerHTML=`<strong>Issue description</strong><p>${esc(data.description)}</p><strong>Recommendation</strong><p>${esc(data.recommendation)}</p>`;const actions=document.createElement('div');actions.className='apai-agent-actions';[['Insert Description',()=>insertWatsonText(data,'description')],['Append Description',()=>insertWatsonText(data,'description','append')],['Insert Recommendation',()=>insertWatsonText(data,'recommendation')],['Copy Description',()=>copyWatsonText(data.description)],['Copy All',()=>copyWatsonText(`${data.description}\n\nRecommendation: ${data.recommendation}`)]].forEach(([label,fn])=>{const b=document.createElement('button');b.type='button';b.className='apai-agent-mini';b.textContent=label;b.onclick=fn;actions.appendChild(b)});row.append(name,answer,draft,actions);log.appendChild(row);log.scrollTop=log.scrollHeight}
   function setStatus(text, mode) {
     document.querySelectorAll('[data-apai-agent-status]').forEach(el => {
       el.textContent = text;
@@ -172,7 +201,7 @@
       #apaiAgentLauncher{position:fixed;right:max(14px,env(safe-area-inset-right));bottom:calc(18px + env(safe-area-inset-bottom));z-index:2147483000;border:1px solid #6ad4ff;color:#fff;background:linear-gradient(145deg,#1aa8f2,#0b4778);border-radius:999px;padding:12px 17px;min-height:50px;font-weight:900;box-shadow:inset 1px 1px 0 #ffffff55,0 0 24px #21a5ff77,0 10px 26px #000a;cursor:pointer;touch-action:manipulation}
       #apaiAgentLauncher.connected{border-color:#6ff2bd;box-shadow:inset 1px 1px 0 #ffffff55,0 0 22px #34d39966,0 10px 26px #000a}
       #apaiAgentPanel{position:fixed;right:max(12px,env(safe-area-inset-right));bottom:calc(78px + env(safe-area-inset-bottom));width:min(420px,calc(100vw - 24px));max-height:min(72vh,640px);z-index:2147483001;display:none;flex-direction:column;overflow:hidden;border:1px solid #54c8ff55;border-radius:22px;background:linear-gradient(180deg,#101b29,#070c13);color:#eef7ff;box-shadow:0 24px 70px #000d,0 0 30px #149cff22}
-      #apaiAgentPanel.open{display:flex}.apai-agent-head{display:flex;gap:9px;align-items:center;padding:13px 14px;border-bottom:1px solid #ffffff12}.apai-agent-head .grow{flex:1}.apai-agent-status{font-size:11px;color:#8fc8e8}.apai-agent-status[data-mode="connected"]{color:#78efbc}.apai-agent-log{padding:12px;overflow:auto;min-height:150px;max-height:360px}.apai-agent-msg{margin:8px 0;padding:9px 11px;border-radius:14px;background:#142436}.apai-agent-msg.user{margin-left:36px;background:#123c5a}.apai-agent-msg.agent{margin-right:24px}.apai-agent-msg b{font-size:11px;color:#64ceff}.apai-agent-msg div{margin-top:3px;line-height:1.35}.apai-agent-compose{padding:10px;border-top:1px solid #ffffff12;display:grid;grid-template-columns:auto 1fr auto;gap:7px}.apai-agent-compose input{min-width:0;background:#09121d;color:#fff;border:1px solid #35516c;border-radius:13px;padding:10px}.apai-agent-mini{border:1px solid #31526f;border-radius:12px;background:#132438;color:#dff5ff;padding:8px 10px;font-weight:800}.apai-agent-setup{padding:8px 12px 12px;display:flex;gap:7px}.apai-agent-setup button{flex:1}.apai-live-settings{margin-top:12px;border:1px solid #3a566f;border-radius:16px;padding:12px;background:#0d1723}.apai-live-settings input{width:100%;padding:10px;border-radius:12px;border:1px solid #35516c;background:#09121d;color:#fff;margin:5px 0 9px}
+      #apaiAgentPanel.open{display:flex}.apai-agent-head{display:flex;gap:9px;align-items:center;padding:13px 14px;border-bottom:1px solid #ffffff12}.apai-agent-head .grow{flex:1}.apai-agent-status{font-size:11px;color:#8fc8e8}.apai-agent-status[data-mode="connected"]{color:#78efbc}.apai-agent-log{padding:12px;overflow:auto;min-height:150px;max-height:360px}.apai-agent-msg{margin:8px 0;padding:9px 11px;border-radius:14px;background:#142436}.apai-agent-msg.user{margin-left:36px;background:#123c5a}.apai-agent-msg.agent{margin-right:24px}.apai-agent-msg b{font-size:11px;color:#64ceff}.apai-agent-msg div{margin-top:3px;line-height:1.35}.apai-agent-compose{padding:10px;border-top:1px solid #ffffff12;display:grid;grid-template-columns:auto 1fr auto;gap:7px}.apai-agent-compose input{min-width:0;background:#09121d;color:#fff;border:1px solid #35516c;border-radius:13px;padding:10px}.apai-agent-mini{border:1px solid #31526f;border-radius:12px;background:#132438;color:#dff5ff;padding:8px 10px;font-weight:800}.apai-agent-draft{margin-top:9px;padding:9px;border:1px solid #35516c;border-radius:12px;background:#09121d}.apai-agent-draft strong{display:block;color:#78d5ff;font-size:12px}.apai-agent-draft p{margin:4px 0 9px;white-space:pre-wrap}.apai-agent-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.apai-agent-actions .apai-agent-mini{flex:1 1 145px}.apai-agent-setup{padding:8px 12px 12px;display:flex;gap:7px}.apai-agent-setup button{flex:1}.apai-live-settings{margin-top:12px;border:1px solid #3a566f;border-radius:16px;padding:12px;background:#0d1723}.apai-live-settings input{width:100%;padding:10px;border-radius:12px;border:1px solid #35516c;background:#09121d;color:#fff;margin:5px 0 9px}
       @media(max-width:600px){#apaiAgentPanel{left:8px;right:8px;width:auto;bottom:calc(76px + env(safe-area-inset-bottom));max-height:70vh}#apaiAgentLauncher{right:12px;bottom:calc(14px + env(safe-area-inset-bottom))}}
     `;
     document.head.appendChild(style);

@@ -119,7 +119,7 @@
       type: h.service || 'Buyer Home Inspection',
       date: h.date || new Date().toISOString().slice(0,10),
       status: 'In Progress',
-      rooms: [], findings: [], media: [], gps: '',
+      rooms: [], findings: [], media: [],
       created: new Date().toISOString(),
       stories: Number(h.stories) || 1,
       bedrooms: Number(h.bedrooms) || 0,
