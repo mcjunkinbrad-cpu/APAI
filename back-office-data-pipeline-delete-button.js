@@ -363,8 +363,30 @@ const handoff = {
       if (deleteBtn) {
         event.preventDefault();
         const id = String(deleteBtn.dataset.deleteIntake);
-        intakeJobs = intakeJobs.filter(job => String(job.id) !== id);
-        renderPipeline();
+        deleteBtn.disabled = true;
+        (async () => {
+          const deleted = await api(`/rest/v1/${TABLE}?id=eq.${encodeURIComponent(id)}`, {
+            method: 'DELETE',
+            prefer: 'return=representation'
+          });
+          if (!Array.isArray(deleted) || !deleted.some(row => String(row.id) === id)) {
+            throw new Error('Database did not confirm deletion. The request is still stored.');
+          }
+          const verify = await api(`/rest/v1/${TABLE}?select=id&id=eq.${encodeURIComponent(id)}`);
+          if (Array.isArray(verify) && verify.length) {
+            throw new Error('Delete was not persistent. The request still exists in the database.');
+          }
+          intakeJobs = intakeJobs.filter(job => String(job.id) !== id);
+          renderPipeline(`${intakeJobs.length} request(s) loaded.`);
+        })()
+          .catch(error => {
+            const status = byId('apaiPipelineStatus');
+            if (status) {
+              status.classList.add('apai-pipeline-error');
+              status.textContent = `Could not delete request: ${error.message}`;
+            }
+          })
+          .finally(() => { deleteBtn.disabled = false; });
         return;
       }
       const nav = event.target.closest('.navbtn[data-page="leads"]');
