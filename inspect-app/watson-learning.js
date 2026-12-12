@@ -1,0 +1,15 @@
+/* Watson approved-learning memory: offline, separate from authoritative reference records. */
+(function(w){'use strict';
+const NAME='inspectai_watson_learning', VERSION=1;
+function db(){return new Promise((resolve,reject)=>{const r=indexedDB.open(NAME,VERSION);r.onupgradeneeded=()=>{const d=r.result;for(const n of ['corrections','inspectionNotes'])if(!d.objectStoreNames.contains(n))d.createObjectStore(n,{keyPath:'id'});};r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});}
+async function operation(store,mode,method,value){const d=await db();return new Promise((resolve,reject)=>{const t=d.transaction(store,mode),r=t.objectStore(store)[method](...(value===undefined?[]:[value]));r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);t.oncomplete=()=>d.close();t.onabort=()=>{d.close();reject(t.error);};});}
+const clean=x=>String(x??'').trim().slice(0,12000);
+const unique=()=>crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random().toString(36).slice(2);
+async function saveCorrection(v){if(!v||!v.inspectorApproved)throw Error('Inspector approval required');if(!clean(v.correctedText))throw Error('Correction text required');const item={id:unique(),kind:'inspector-example',condition:clean(v.condition),originalText:clean(v.originalText),correctedText:clean(v.correctedText),component:clean(v.component),area:clean(v.area),approvedAt:new Date().toISOString(),source:'inspector-approved',authoritative:false};await operation('corrections','readwrite','put',item);return item;}
+async function rememberInspection(v){if(!v||!clean(v.inspectionId))throw Error('Inspection ID required');const item={id:unique(),inspectionId:clean(v.inspectionId),area:clean(v.area),observation:clean(v.observation),note:clean(v.note),createdAt:new Date().toISOString()};await operation('inspectionNotes','readwrite','put',item);return item;}
+async function recallInspection(id){return (await operation('inspectionNotes','readonly','getAll')).filter(x=>x.inspectionId===clean(id));}
+async function similar(condition,limit=5){const terms=new Set(clean(condition).toLowerCase().split(/\W+/).filter(x=>x.length>3));return (await operation('corrections','readonly','getAll')).map(x=>({x,score:clean(x.condition+' '+x.component+' '+x.area).toLowerCase().split(/\W+/).filter(t=>terms.has(t)).length})).filter(x=>x.score>0).sort((a,b)=>b.score-a.score).slice(0,Math.max(1,Math.min(20,Number(limit)||5))).map(x=>x.x);}
+async function exportMemory(){return {format:'inspectai-watson-learning-v1',exportedAt:new Date().toISOString(),corrections:await operation('corrections','readonly','getAll'),inspectionNotes:await operation('inspectionNotes','readonly','getAll')};}
+async function importMemory(v){if(v?.format!=='inspectai-watson-learning-v1')throw Error('Invalid learning backup');for(const n of ['corrections','inspectionNotes'])for(const x of (Array.isArray(v[n])?v[n]:[]))if(x&&typeof x.id==='string')await operation(n,'readwrite','put',x);}
+w.WatsonLearning={saveCorrection,rememberInspection,recallInspection,similar,exportMemory,importMemory};
+})(window);

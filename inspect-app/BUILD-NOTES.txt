@@ -1,0 +1,1 @@
+Watson completed-inspection learning bridge: saves findings from completed inspections to offline memory (not client data). Approved corrections can be entered in Watson actionable suggestions. Similar examples are displayed as non-authoritative guidance. No other visual changes intended. Backup existing data before testing. Browser field tests still required.

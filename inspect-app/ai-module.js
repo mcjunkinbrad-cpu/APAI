@@ -139,11 +139,43 @@
     }
   }
 
+  // Watson Level 3: opt-in humor only. Technical/safety responses are unaffected.
+  const WATSON_JOKES = ["My wife told me I never listen to her. At least I think that's what she said.", "Common sense is like deodorant. The people who need it most never use it.", "My wife asked if I thought she looked fat. I said, \"Do you think I'm stupid?\" Apparently, that was also the wrong answer.", "My bank account is like an onion. Every time I open it, I cry.", "I got fired from the calendar factory. All I did was take a day off.", "My wife said, \"You have two choices. You can agree with me, or you can be wrong.\" Honestly, it's nice having options.", "I asked my financial advisor when I could retire. He said, \"Have you considered dying at work?\"", "My doctor told me to watch my drinking. So now I do it in front of a mirror.", "People say honesty is the best policy. Clearly, they've never answered \"Does this make me look fat?\"", "I give 100% at work. Monday 10%, Tuesday 15%, Wednesday 20%, Thursday 25%, Friday 30%.", "Never argue with an idiot. They'll drag you down to their level and beat you with experience.", "I bought a treadmill. Now I have a $900 clothes hanger that judges me.", "Being an adult is basically saying, \"After this week, things should calm down,\" until you die.", "I have the patience of a saint. Unfortunately, it's a saint who's been stuck in traffic for three hours.", "My therapist told me to embrace my inner child. So I bought a dirt bike, ignored my responsibilities, and now apparently I need a different therapist."];
+  const JOKE_MEMORY_KEY = 'inspectai_watson_joke_deck_v1';
+  function nextWatsonJoke() {
+    let deck = [];
+    try { const saved = JSON.parse(localStorage.getItem(JOKE_MEMORY_KEY) || '[]');
+      if (Array.isArray(saved) && saved.every(n => Number.isInteger(n) && n >= 0 && n < WATSON_JOKES.length) && new Set(saved).size === saved.length) deck = saved;
+    } catch (_) {}
+    if (!deck.length) {
+      const last = Number(localStorage.getItem(JOKE_MEMORY_KEY + '_last'));
+      deck = Array.from({length: WATSON_JOKES.length}, (_,i) => i);
+      for (let i=deck.length-1;i>0;i--) { const j=Math.floor(Math.random()*(i+1)); [deck[i],deck[j]]=[deck[j],deck[i]]; }
+      if (deck.length>1 && deck[0]===last) [deck[0],deck[1]]=[deck[1],deck[0]];
+    }
+    const index=deck.shift();
+    try { localStorage.setItem(JOKE_MEMORY_KEY,JSON.stringify(deck)); localStorage.setItem(JOKE_MEMORY_KEY+'_last',String(index)); } catch (_) {}
+    return WATSON_JOKES[index];
+  }
+  function isJokeRequest(message) {
+    return /\b(tell (me|us) (a|another|some) joke|another joke|make me laugh|got (any|a) jokes|joke please|watson.*joke|say something funny)\b/i.test(message);
+  }
+
   async function askAgent(text) {
     const message = String(text || '').trim();
     if (!message) return;
     addMessage(message, 'user');
     const input = document.getElementById('apai-agent-input'); if (input) input.value = '';
+    if (isJokeRequest(message)) { addMessage(nextWatsonJoke(), 'agent'); return; }
+    // Inspector-approved examples are advisory and never override technical references.
+    if (window.WatsonLearning) {
+      try {
+        const matches = await window.WatsonLearning.similar(message, 3);
+        if (matches.length) {
+          addMessage('Related inspector-approved examples (not code or manufacturer authority):\n'+matches.map(x=>'• '+x.correctedText).join('\n'), 'agent');
+        }
+      } catch(e) { console.warn('Watson learning lookup unavailable',e); }
+    }
     // Installed knowledge answers immediately without waiting for the internet.
     const offlineKnowledge = offlineKnowledgeAnswer(message);
     if (offlineKnowledge) { addActionableMessage(offlineKnowledge); setStatus('Offline knowledge ready', 'offline'); return; }
@@ -173,7 +205,7 @@
   function openIssueDraft(data,target='description'){const ctx=currentContext(),room=ctx.currentArea;if(!room||typeof window.showFindingFormV10!=='function')return false;const component=data.record?.component||room.type||'General';window.showFindingFormV10({roomId:room.id,component,baseComponent:component,item:'',title:data.description||data.title||'Inspection observation',narrative:'',level:'Repair',custom:false,itemKey:''});setTimeout(()=>{writeIssueField('ftitle',data.description||data.title);writeIssueField('frecommend',data.recommendation);(target==='recommendation'?activeIssueField('frecommend'):activeIssueField('ftitle'))?.focus()},30);return true}
   function insertWatsonText(data,target,mode='replace'){const id=target==='recommendation'?'frecommend':'ftitle',text=target==='recommendation'?data.recommendation:data.description;if(!writeIssueField(id,text,mode)&&!openIssueDraft(data,target))addMessage('Open an inspection area and create or edit an issue, then try Insert again.','agent')}
   async function copyWatsonText(text){try{await navigator.clipboard.writeText(String(text||''));addMessage('Copied to the clipboard.','agent')}catch(_){const ta=document.createElement('textarea');ta.value=String(text||'');document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();addMessage('Copied to the clipboard.','agent')}}
-  function addActionableMessage(data){const log=document.getElementById('apai-agent-log');if(!log)return;const row=document.createElement('div');row.className='apai-agent-msg agent apai-agent-actionable';const name=document.createElement('b');name.textContent=getCallSign();const answer=document.createElement('div');answer.textContent=data.text;const draft=document.createElement('div');draft.className='apai-agent-draft';draft.innerHTML=`<strong>Issue description</strong><p>${esc(data.description)}</p><strong>Recommendation</strong><p>${esc(data.recommendation)}</p>`;const actions=document.createElement('div');actions.className='apai-agent-actions';[['Insert Description',()=>insertWatsonText(data,'description')],['Append Description',()=>insertWatsonText(data,'description','append')],['Insert Recommendation',()=>insertWatsonText(data,'recommendation')],['Copy Description',()=>copyWatsonText(data.description)],['Copy All',()=>copyWatsonText(`${data.description}\n\nRecommendation: ${data.recommendation}`)]].forEach(([label,fn])=>{const b=document.createElement('button');b.type='button';b.className='apai-agent-mini';b.textContent=label;b.onclick=fn;actions.appendChild(b)});row.append(name,answer,draft,actions);log.appendChild(row);log.scrollTop=log.scrollHeight}
+  function addActionableMessage(data){const log=document.getElementById('apai-agent-log');if(!log)return;const row=document.createElement('div');row.className='apai-agent-msg agent apai-agent-actionable';const name=document.createElement('b');name.textContent=getCallSign();const answer=document.createElement('div');answer.textContent=data.text;const draft=document.createElement('div');draft.className='apai-agent-draft';draft.innerHTML=`<strong>Issue description</strong><p>${esc(data.description)}</p><strong>Recommendation</strong><p>${esc(data.recommendation)}</p>`;const actions=document.createElement('div');actions.className='apai-agent-actions';[['Save Approved Correction',async()=>{const corrected=prompt('Enter your corrected inspection wording. This will be saved only if you approve it:',data.description||data.text||'');if(corrected===null||!corrected.trim())return;if(!confirm('Save this as an inspector-approved example for future Watson suggestions?'))return;try{await window.WatsonLearning.saveCorrection({inspectorApproved:true,condition:data.text||data.description||'',originalText:data.description||'',correctedText:corrected,component:currentContext()?.component||'',area:currentContext()?.room||''});addMessage('Approved correction saved to Watson offline memory.','agent')}catch(e){addMessage('Could not save correction: '+e.message,'agent')}}],['Insert Description',()=>insertWatsonText(data,'description')],['Append Description',()=>insertWatsonText(data,'description','append')],['Insert Recommendation',()=>insertWatsonText(data,'recommendation')],['Copy Description',()=>copyWatsonText(data.description)],['Copy All',()=>copyWatsonText(`${data.description}\n\nRecommendation: ${data.recommendation}`)]].forEach(([label,fn])=>{const b=document.createElement('button');b.type='button';b.className='apai-agent-mini';b.textContent=label;b.onclick=fn;actions.appendChild(b)});row.append(name,answer,draft,actions);log.appendChild(row);log.scrollTop=log.scrollHeight}
   function setStatus(text, mode) {
     document.querySelectorAll('[data-apai-agent-status]').forEach(el => {
       el.textContent = text;
