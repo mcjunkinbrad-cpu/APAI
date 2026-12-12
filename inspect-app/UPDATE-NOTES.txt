@@ -1,0 +1,6 @@
+InspectAI targeted update
+- Removed mandatory issue description/location format validation.
+- Removed mandatory custom issue photo requirement.
+- Added Select Photos from Room Gallery inside Add Finding; chosen images link to saved issue and remain in original room gallery.
+- All other supplied files preserved.
+- Existing project data should be backed up before replacement.

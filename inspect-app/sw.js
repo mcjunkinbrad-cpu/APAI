@@ -1,5 +1,5 @@
-const CACHE = 'apai-inspect-v19-3-exact-component-presets';
-const ASSETS = ['./','index.html','ai-module.js','manifest.webmanifest','icon-192.png','icon-512.png','apple-touch-icon.png','inspect-app-office-sync.js','checklist-cleanup.js','issue-presets-v193.js','watson-offline-index.js','watson-knowledge-seed.js','watson-offline-integration.js'];
+const CACHE = 'apai-inspect-v19-3-room-galleries-20261211';
+const ASSETS = ['./','index.html','ai-module.js','manifest.webmanifest','icon-192.png','icon-512.png','apple-touch-icon.png','inspect-app-office-sync.js','checklist-cleanup.js','issue-presets-v193.js','room-galleries.js','watson-offline-index.js','watson-knowledge-seed.js','watson-offline-integration.js'];
 self.addEventListener('install', event => { self.skipWaiting(); event.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS).catch(() => {}))); });
 self.addEventListener('activate', event => { event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', event => {
