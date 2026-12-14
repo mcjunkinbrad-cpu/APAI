@@ -1,0 +1,1 @@
+Watson Level 3 humor: 15 approved jokes. Ask "Watson, tell me a joke." Offline, shuffled without repeats until cycle ends; cycle order stored in browser localStorage. No jokes injected into inspection or safety responses. No UI changes.
