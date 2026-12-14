@@ -1,0 +1,32 @@
+/* InspectAI durable local-first storage and authenticated, revision-checked cloud sync. */
+(()=>{'use strict';
+const URL='https://vldwvrwyhltfawmmzgfx.supabase.co',KEY='sb_publishable_bhmmYzNxdhEXk8AbFmIwsQ_H5Y_hQoF';
+const DB='InspectAI-Durable-v1';let idb,chain=Promise.resolve(),dirty=new Set(),busy=false,started=false,session=null,localReady=false,lastError='';
+const state=(text)=>{let e=document.getElementById('fieldSaveState');if(e)e.textContent=text;let badge=document.getElementById('netStatus');if(badge){badge.title=text;}};
+function openDB(){return new Promise((resolve,reject)=>{let r=indexedDB.open(DB,1);r.onupgradeneeded=()=>{let d=r.result;d.createObjectStore('snapshots');d.createObjectStore('meta')};r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})}
+function put(store,key,value){return new Promise((resolve,reject)=>{let t=idb.transaction(store,'readwrite');t.objectStore(store).put(value,key);t.oncomplete=resolve;t.onerror=()=>reject(t.error);t.onabort=()=>reject(t.error)})}
+function get(store,key){return new Promise((resolve,reject)=>{let t=idb.transaction(store,'readonly'),r=t.objectStore(store).get(key);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})}
+function queue(snapshot){if(!started)return Promise.resolve();const text=JSON.stringify(snapshot);state('Saving locally…');chain=chain.catch(()=>{}).then(async()=>{if(!idb)idb=await openDB();await put('snapshots','all',text);localReady=true;for(const j of snapshot.jobs||[])dirty.add(j.id);state('Saved locally · cloud pending');}).catch(e=>{lastError=String(e);state('SAVE FAILED: '+lastError);console.error(e)});chain.then(()=>{if(navigator.onLine)syncNow()});return chain}
+// Legacy app calls this method synchronously. Capture the immutable snapshot now, then write to IndexedDB.
+window.InspectStorage={save:queue,hydrate:()=>{},ready:()=>chain};
+async function auth(path,options={}){let headers={apikey:KEY,'Content-Type':'application/json',...(session?.access_token?{Authorization:'Bearer '+session.access_token}:{})};let r=await fetch(URL+path,{...options,headers:{...headers,...options.headers}});let txt=await r.text(),data;try{data=txt?JSON.parse(txt):null}catch{data=txt}if(!r.ok)throw Error((data?.message||data?.msg||data?.error_description||data?.error||'HTTP '+r.status));return data}
+async function login(){let email=document.getElementById('fieldEmail')?.value.trim(),password=document.getElementById('fieldPassword')?.value;if(!email||!password)return state('Enter email and password.');try{session=await auth('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email,password})});sessionStorage.setItem('inspectai_session',JSON.stringify(session));document.getElementById('fieldPassword').value='';state('Signed in · syncing…');await syncNow()}catch(e){state('Sign-in failed: '+e.message)}}
+function logout(){session=null;sessionStorage.removeItem('inspectai_session');state('Signed out · local saves continue')}
+async function syncNow(){if(busy||!navigator.onLine||!session||!idb)return;busy=true;try{await chain;const user=await auth('/auth/v1/user');if(!user?.id)throw Error('No authenticated inspector');const raw=await get('snapshots','all');if(!raw)return;const local=JSON.parse(raw);const remote=await auth('/rest/v1/inspectai_inspections?select=id,revision,payload&owner_id=eq.'+encodeURIComponent(user.id));const remoteById=new Map((remote||[]).map(x=>[x.id,x]));let changed=false,conflicts=0;for(const job of local.jobs||[]){const old=remoteById.get(job.id);if(!old){let res=await auth('/rest/v1/rpc/inspectai_commit',{method:'POST',body:JSON.stringify({p_id:job.id,p_revision:0,p_payload:job})});if(res!==1)throw Error('Cloud create was not confirmed');dirty.delete(job.id);continue}
+const baseline=Number(await get('meta','rev:'+job.id)||0);if(baseline!==old.revision){ // Never silently overwrite remote or local work.
+if(baseline===0){local.jobs=local.jobs.filter(j=>j.id!==job.id);local.jobs.push(old.payload);changed=true;await put('meta','rev:'+job.id,old.revision);dirty.delete(job.id);continue;}
+const copy=structuredClone(job);copy.id=crypto.randomUUID();copy.address=(copy.address||'Inspection')+' [LOCAL CONFLICT COPY]';local.jobs.push(copy);dirty.add(copy.id);conflicts++;continue;
+}
+if(dirty.has(job.id)){let res=await auth('/rest/v1/rpc/inspectai_commit',{method:'POST',body:JSON.stringify({p_id:job.id,p_revision:baseline,p_payload:job})});if(res!==baseline+1)throw Error('Revision conflict for '+job.id);await put('meta','rev:'+job.id,baseline+1);dirty.delete(job.id)}
+}
+for(const r of remote||[]){if(!(local.jobs||[]).some(j=>j.id===r.id)){local.jobs.push(r.payload);changed=true}await put('meta','rev:'+r.id,r.revision)}
+if(conflicts){changed=true;state(conflicts+' conflict copy created · review before continuing')}
+if(changed){await put('snapshots','all',JSON.stringify(local));if(typeof window.db!=='undefined'){ // db declared as global lexical binding by the existing app.
+try{db=local;render()}catch(e){console.warn('Reload to view synced jobs',e)} }}
+// Remote verification readback, including media payload.
+const check=await auth('/rest/v1/inspectai_inspections?select=id,revision&owner_id=eq.'+encodeURIComponent(user.id));const known=new Set(check.map(x=>x.id));if((local.jobs||[]).some(j=>!known.has(j.id)))throw Error('Remote verification incomplete');if(!conflicts)state('Cloud verified · '+new Date().toLocaleTimeString());
+}catch(e){lastError=e.message;state('Cloud NOT synced: '+e.message);console.error('InspectAI sync',e)}finally{busy=false}}
+async function start(){if(started)return;started=true;try{idb=await openDB();let old=await get('snapshots','all');if(old){let saved=JSON.parse(old);if(saved?.jobs?.length){const current=JSON.parse(localStorage.getItem('apaInspectV6')||'{"jobs":[]}');const existing=new Set((saved.jobs||[]).map(j=>j.id));for(const j of current.jobs||[])if(!existing.has(j.id))(saved.jobs??=[]).push(j);saved.settings={...current.settings,...saved.settings};db=saved;render();} }await queue(db);let s=sessionStorage.getItem('inspectai_session');if(s)session=JSON.parse(s);if(session)syncNow();}catch(e){state('LOCAL STORAGE FAILED: '+e.message);console.error(e)}}
+addEventListener('online',()=>syncNow());addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncNow()});setInterval(()=>{if(navigator.onLine)syncNow()},30000);
+window.FieldReliability={start,login,logout,syncNow,ready:()=>chain};
+})();

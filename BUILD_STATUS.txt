@@ -1,0 +1,21 @@
+InspectAI Field Reliability build, December 14, 2026
+STATUS: DEVELOPMENT BUILD ONLY. NOT RELEASE READY. DO NOT DEPLOY OVER PRODUCTION.
+
+Included:
+- Modified original InspectAI index.html and APAI back-office.html
+- IndexedDB local snapshot autosave, cloud sync prototype, offline service worker, PWA manifest
+- Improved report renderer covering checklist statuses, project fields, area notes, linked and general photos
+- Supabase SQL for owner-scoped records and optimistic revision checks
+- Existing app icons and the prior Report Studio prototype
+
+CRITICAL BLOCKERS:
+1. Eleven existing external JavaScript dependencies were not supplied. The original application requires these files; they are NOT reconstructed or silently replaced. Deploying this ZIP alone would remove functionality.
+2. SQL has NOT been applied to your Supabase database. Cross-device sync cannot work until setup and authentication are completed.
+3. Cloud sharing between distinct inspector accounts is not yet implemented. Owner-only access is intentional until authorized team permissions are designed.
+4. Large photo/video synchronization and offline caching of all original app modules are NOT validated. Browser storage quotas and server payload limits may cause failure.
+5. Browser field tests, phone airplane-mode tests, multi-device conflict tests, and PDF visual checks remain unperformed.
+6. Existing data on your son's phone has NOT been recovered. Do not clear browser data.
+7. The existing application has several legacy scripts and migrations; this build disables two known destructive resets, but full regression against all versions is not possible with the supplied files.
+
+NEXT: Obtain the original dependency files from the deployed project/repository, merge this build in a staging branch, apply reviewed SQL, run cross-device test matrix before release.
+Suggested commit: Add development offline-first data protection and expanded report rendering (not production ready)
