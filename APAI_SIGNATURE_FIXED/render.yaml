@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: apai-unified
+    runtime: node
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: NOTIFY_FROM
+        sync: false
+      - key: DATA_DIR
+        value: /var/data
+    disk:
+      name: apai-data
+      mountPath: /var/data
+      sizeGB: 1
