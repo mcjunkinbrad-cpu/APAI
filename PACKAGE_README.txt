@@ -1,9 +1,8 @@
-APAI SEO update of supplied files only. NOT A COMPLETE DEPLOYABLE WEBSITE.
-Do not replace your full production site with this archive.
-Preserved supplied HTML, JS and images; updated titles, descriptions, and local page content.
-Missing original site dependencies and pages: styles.css, script.js, site.css, logo.png, services.html, about.html, refer.html, schedule.html, inspections.html, sellers.html, specials.html, back-office.html, Spanish /es/ pages
-No live changes were made. Google ranking is not guaranteed.
-
-Update: Removed visible Espanol navigation control from supplied HTML. Spanish pages and hreflang metadata preserved.
-
-Removed public Staff navigation links on supplied pages; back-office application and its scripts were not deleted.
+APAI cleaned files supplied in this conversation.
+- Removed duplicate upload suffixes (" 1", " 3") and named homepage index.html.
+- Kept distinct custom-inspection.html and custom-inspections.html because they have different functions.
+- Retained all three JS files: no proof they are unused, and removing them may break intake/field functionality.
+- Retained both images because they may be referenced by the site's styling or other pages.
+- Removed public Espanol and Staff controls from these supplied HTML files only.
+- This is NOT the complete website. Missing CSS, JS, /es/ translations, and additional site pages; do not deploy this archive as a full replacement.
+- No files were deleted from GitHub or the live website.
