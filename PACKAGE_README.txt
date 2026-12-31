@@ -5,3 +5,5 @@ Missing original site dependencies and pages: styles.css, script.js, site.css, l
 No live changes were made. Google ranking is not guaranteed.
 
 Update: Removed visible Espanol navigation control from supplied HTML. Spanish pages and hreflang metadata preserved.
+
+Removed public Staff navigation links on supplied pages; back-office application and its scripts were not deleted.
